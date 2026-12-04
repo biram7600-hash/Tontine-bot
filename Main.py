@@ -147,7 +147,7 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
         montant = tontine.get("cotisations", {}).get(membre, 0)
         texte += f"- {membre} : {montant}\n"
     await update.message.reply_text(texte)
-    async def tour(update: Update, context: ContextTypes.DEFAULT_TYPE):
+ async def tour(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
         await update.message.reply_text("Utilise : /tour NomTontine")
         return
