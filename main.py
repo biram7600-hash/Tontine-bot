@@ -147,9 +147,8 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
         montant = tontine.get("cotisations", {}).get(membre, 0)
         texte += f"- {membre} : {montant}\n"
     await update.message.reply_text(texte)
- async def tour(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def tour(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Test tour OK")
-
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
