@@ -96,11 +96,27 @@ async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
         tontines[nom]["membres"].append(user)
     await update.message.reply_text(f"✅ {user} a rejoint {nom} !")
 
+async def liste(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Utilise : /liste NomTontine")
+        return
+    nom = context.args[0].lower()
+    if nom not in tontines:
+        await update.message.reply_text("Tontine introuvable.")
+        return
+    membres = tontines[nom]["membres"]
+    if not membres:
+        await update.message.reply_text(f"Tontine {nom} : aucun membre pour le moment.")
+        return
+    texte = f"Tontine {nom} :\n" + "\n".join([f"- {m}" for m in membres])
+    await update.message.reply_text(texte)
+
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("creer", creer))
     app.add_handler(CommandHandler("rejoindre", rejoindre))
+    app.add_handler(CommandHandler("liste", liste))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
     app.run_polling()
