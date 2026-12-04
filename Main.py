@@ -85,6 +85,7 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         nom = context.args[0]
+        nom = nom.lower()
         if nom not in tontines:
             await update.message.reply_text(f"Tontine {nom} introuvable.")
             return
