@@ -17,10 +17,21 @@ for _t in tontines.values():
     cycle.normaliser(_t)
 print("Données :", CHEMIN, "-", len(tontines), "tontine(s) chargée(s)")
 
+def _admin_id():
+    return str(os.getenv("ADMIN_ID") or "").strip()
+
+print("ADMIN_ID lu : brut=%r -> %r" % (os.getenv("ADMIN_ID"), _admin_id()))
+
 def est_admin(update):
     """Seul l'ID Telegram donné dans la variable ADMIN_ID est admin. Sans ADMIN_ID : personne (fermé par défaut)."""
-    admin = (os.getenv("ADMIN_ID") or "").strip()
-    return bool(admin) and admin.isdigit() and update.effective_user is not None and update.effective_user.id == int(admin)
+    user = update.effective_user
+    admin = _admin_id()
+    return bool(admin) and user is not None and str(user.id).strip() == admin
+
+async def myid(update, context):
+    user = update.effective_user
+    uid = user.id if user else None
+    await update.message.reply_text("Ton ID est : %s, ADMIN_ID configuré : %s, Admin ? %s" % (uid, _admin_id() or "(vide)", "Oui" if est_admin(update) else "Non"))
 
 MSG_MODE_TEST_ACTIF = "⚠️ MODE TEST ACTIF - Preuve non vérifiée - Activé par Admin"
 
@@ -33,7 +44,7 @@ def save():
 def noms_tontines():
     return ", ".join(sorted(tontines)) if tontines else "aucune"
 
-TOKEN = os.getenv("TELEGRAM_TOKEN")
+TOKEN = (os.getenv("TELEGRAM_TOKEN") or "").strip()
 def keep_alive():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -452,6 +463,7 @@ if __name__ == "__main__":
     app.add_handler(CommandHandler("valider", valider))
     app.add_handler(CommandHandler("preuves", liste_preuves))
     app.add_handler(CommandHandler("mode_test", mode_test))
+    app.add_handler(CommandHandler("myid", myid))
     app.add_handler(CommandHandler("valider_manuel", valider_manuel))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
