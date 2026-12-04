@@ -54,6 +54,7 @@ async def guide(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         nom, montant, nb = context.args
+        nom = nom.lower()
         total = int(montant) * int(nb)
         await update.message.reply_text(f"✅ Tontine *{nom}* créée !\nPar personne : {montant} FCFA\nTu reçois par tour : {total} FCFA", parse_mode="Markdown")
     except:
