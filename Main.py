@@ -1,67 +1,77 @@
-import os
-from flask import Flask, request, jsonify
-from supabase import create_client
+import os, re, io
+from telegram import Update
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
+import pytesseract
+from PIL import Image
 
-app = Flask(__name__)
+TOKEN = os.getenv("TELEGRAM_TOKEN")
 
-# --- À REMPLACER AVEC TES VRAIES CLÉS ---
-SUPABASE_URL = "https://xyjqjyqdraxiywvskhqx.supabase.co"
-SUPABASE_KEY = "COLLE_ICI_TA_CLE_EYJ..."
-# -----------------------------------------
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text(
+        "Salam, bienvenue sur *Tontina* 👋\n\n"
+        "Je suis ton guide de tontine.\n\n"
+        "👉 Tape *1* pour voir comment ça marche\n"
+        "👉 Tape *2* pour créer ta tontine\n"
+        "👉 Tape *3* pour rejoindre une tontine\n"
+        "👉 Envoie-moi une *capture d'écran* Wave / Orange Money pour cotiser",
+        parse_mode="Markdown")
 
-supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
+async def guide(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = update.message.text.strip()
+    if text == "1":
+        await update.message.reply_text(
+            "📖 *COMMENT ÇA MARCHE*\n\n"
+            "1. Vous êtes 5 personnes, chacun met 5000 FCFA\n"
+            "2. Chaque mois, une personne reçoit 25000 FCFA\n"
+            "3. Tu paies, tu envoies ta capture ici, je valide\n\n"
+            "Tape *2* pour créer ta tontine",
+            parse_mode="Markdown")
+    elif text == "2":
+        await update.message.reply_text("Pour créer : `/creer Famille 5000 5`", parse_mode="Markdown")
+    elif text == "3":
+        await update.message.reply_text("Envoie-moi le code d'invitation de ton ami.")
+    elif text.upper() == "OUI" and 'preuve' in context.user_data:
+        montant, nom, numero = context.user_data['preuve']
+        await update.message.reply_text(f"✅ *Validé !* {nom} - {montant} FCFA - {numero}", parse_mode="Markdown")
+        del context.user_data['preuve']
+    elif text.upper() == "NON":
+        await update.message.reply_text("Ok, renvoie-moi le bon montant comme ça : `5000 Biram 771234567`")
 
-@app.route("/")
-def home():
-    return "Bot Tontine en ligne ✅"
+async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        _, nom, montant, nb = context.args
+        total = int(montant) * int(nb)
+        await update.message.reply_text(f"✅ Tontine *{nom}* créée !\nPar personne : {montant} FCFA\nTu reçois par tour : {total} FCFA", parse_mode="Markdown")
+    except:
+        await update.message.reply_text("Utilise : /creer Famille 5000 5")
 
-@app.route("/creer-tontine", methods=["POST"])
-def creer_tontine():
-    data = request.json
-    nom = data.get("nom")
-    montant = data.get("montant_par_tour")
-    res = supabase.table("tontines").insert({
-        "nom": nom,
-        "montant_par_tour": montant
-    }).execute()
-    return jsonify(res.data)
+def lire_preuve(image_bytes):
+    img = Image.open(io.BytesIO(image_bytes))
+    img = img.resize((img.width*2, img.height*2))
+    text = pytesseract.image_to_string(img, lang="fra+eng")
+    print("TEXTE LU:", text)
+    m = re.search(r'(\d[\d\s\.,]{2,})\s*(FCFA|F CFA|CFA)', text, re.IGNORECASE)
+    montant = m.group(1).replace(" ", "").replace(".", "") if m else "Non trouvé"
+    n = re.search(r'(77|78|76|70|75|33)[\s\-]?(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{2})', text)
+    numero = n.group(0) if n else "Non trouvé"
+    nom_m = re.search(r'([A-Z]{3,}\s+[A-Z]{3,})', text)
+    nom = nom_m.group(1) if nom_m else "Non trouvé"
+    return montant, nom, numero
 
-@app.route("/ajouter-membre", methods=["POST"])
-def ajouter_membre():
-    data = request.json
-    res = supabase.table("membres").insert({
-        "tontine_id": data.get("tontine_id"),
-        "nom": data.get("nom"),
-        "numero_whatsapp": data.get("numero_whatsapp")
-    }).execute()
-    return jsonify(res.data)
-
-@app.route("/creer-tour", methods=["POST"])
-def creer_tour():
-    data = request.json
-    res = supabase.table("tours").insert({
-        "tontine_id": data.get("tontine_id"),
-        "beneficiaire_id": data.get("beneficiaire_id"),
-        "numero_tour": data.get("numero_tour")
-    }).execute()
-    return jsonify(res.data)
-
-@app.route("/payer", methods=["POST"])
-def payer():
-    data = request.json
-    res = supabase.table("paiements").insert({
-        "tour_id": data.get("tour_id"),
-        "membre_id": data.get("membre_id"),
-        "montant": data.get("montant"),
-        "statut": "paye",
-        "reference": data.get("reference", "")
-    }).execute()
-    return jsonify(res.data)
-
-@app.route("/tontines", methods=["GET"])
-def lister_tontines():
-    res = supabase.table("tontines").select("*").execute()
-    return jsonify(res.data)
+async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("⏳ J'analyse ta capture...")
+    photo = await update.message.photo[-1].get_file()
+    data = await photo.download_as_bytearray()
+    montant, nom, numero = lire_preuve(bytes(data))
+    context.user_data['preuve'] = (montant, nom, numero)
+    await update.message.reply_text(
+        f"👀 *J'ai lu ta preuve !*\n\n💰 Montant : *{montant} FCFA*\n👤 Nom : *{nom}*\n📱 Numéro : *{numero}*\n\nC'est bien toi ? Tape *OUI* pour valider, *NON* pour corriger.",
+        parse_mode="Markdown")
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
+    app = ApplicationBuilder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("creer", creer))
+    app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
+    app.run_polling()
