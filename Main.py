@@ -132,6 +132,7 @@ async def cotiser(update: Update, context: ContextTypes.DEFAULT_TYPE):
         tontines[nom]["cotisations"] = {}
     total = tontines[nom]["cotisations"].get(user, 0) + montant
     tontines[nom]["cotisations"][user] = total
+    await update.message.reply_text(f"✅ {user} a cotisé {montant} dans {nom}. Total : {total}")
 
     async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.args:
@@ -147,7 +148,7 @@ async def cotiser(update: Update, context: ContextTypes.DEFAULT_TYPE):
         montant = tontine.get("cotisations", {}).get(membre, 0)
         texte += f"- {membre} : {montant}\n"
     await update.message.reply_text(texte)
-    await update.message.reply_text(f"✅ {user} a cotisé {montant} dans {nom}. Total : {total}")
+    
 
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
