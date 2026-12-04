@@ -111,12 +111,36 @@ async def liste(update: Update, context: ContextTypes.DEFAULT_TYPE):
     texte = f"Tontine {nom} :\n" + "\n".join([f"- {m}" for m in membres])
     await update.message.reply_text(texte)
 
+async def cotiser(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if len(context.args) < 2:
+        await update.message.reply_text("Utilise : /cotiser NomTontine Montant")
+        return
+    nom = context.args[0].lower()
+    if nom not in tontines:
+        await update.message.reply_text("Tontine introuvable.")
+        return
+    user = update.effective_user.first_name or "membre"
+    if user not in tontines[nom]["membres"]:
+        await update.message.reply_text("Tu n'es pas membre de cette tontine. Fais d'abord /rejoindre")
+        return
+    try:
+        montant = int(context.args[1])
+    except:
+        await update.message.reply_text("Le montant doit être un nombre. Ex : /cotiser Aminata 5000")
+        return
+    if "cotisations" not in tontines[nom]:
+        tontines[nom]["cotisations"] = {}
+    total = tontines[nom]["cotisations"].get(user, 0) + montant
+    tontines[nom]["cotisations"][user] = total
+    await update.message.reply_text(f"✅ {user} a cotisé {montant} dans {nom}. Total : {total}")
+
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("creer", creer))
     app.add_handler(CommandHandler("rejoindre", rejoindre))
     app.add_handler(CommandHandler("liste", liste))
+    app.add_handler(CommandHandler("cotiser", cotiser))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
     app.run_polling()
