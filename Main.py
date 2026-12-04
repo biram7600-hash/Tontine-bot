@@ -56,6 +56,7 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         nom, montant, nb = context.args
         nom = nom.lower()
         total = int(montant) * int(nb)
+        tontines[nom] = {"membres": []}
         await update.message.reply_text(f"✅ Tontine *{nom}* créée !\nPar personne : {montant} FCFA\nTu reçois par tour : {total} FCFA", parse_mode="Markdown")
     except:
         await update.message.reply_text("Utilise : /creer Famille 5000 5")
