@@ -84,18 +84,17 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"👀 *J'ai lu ta preuve !*\n\n💰 Montant : *{montant} FCFA*\n👤 Nom : *{nom}*\n📱 Numéro : *{numero}*\n\nC'est bien toi ? Tape *OUI* pour valider, *NON* pour corriger.",
         parse_mode="Markdown")
 async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    try:
-        nom = context.args[0]
-        nom = nom.lower()
-        if nom not in tontines:
-            await update.message.reply_text(f"Tontine {nom} introuvable.")
-            return
-        user = update.effective_user.username or update.effective_user.first_name
-        if user not in tontines[nom]["membres"]:
-            tontines[nom]["membres"].append(user)
-        await update.message.reply_text(f"✅ {user} a rejoint {nom} ! {len(tontines[nom]['membres'])}/{tontines[nom]['nb']} membres")
-    except:
+    if not context.args:
         await update.message.reply_text("Utilise : /rejoindre NomTontine")
+        return
+    nom = context.args[0].lower()
+    if nom not in tontines:
+        await update.message.reply_text("Tontine introuvable.")
+        return
+    user = update.effective_user.first_name or "membre"
+    if user not in tontines[nom]["membres"]:
+        tontines[nom]["membres"].append(user)
+    await update.message.reply_text(f"✅ {user} a rejoint {nom} !")
 
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
