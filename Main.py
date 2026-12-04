@@ -5,6 +5,7 @@ from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 import pytesseract
 from PIL import Image
+tontines = {}
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
 def keep_alive():
