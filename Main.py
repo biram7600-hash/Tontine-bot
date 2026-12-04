@@ -148,26 +148,7 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
         texte += f"- {membre} : {montant}\n"
     await update.message.reply_text(texte)
  async def tour(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
-        await update.message.reply_text("Utilise : /tour NomTontine")
-        return
-    nom = context.args[0].lower()
-    if nom not in tontines:
-        await update.message.reply_text("Tontine introuvable.")
-        return
-    tontine = tontines[nom]
-    membres = tontine["membres"]
-    if not membres:
-        await update.message.reply_text("Personne dans cette tontine.")
-        return
-    index = tontine.get("tour_index", 0) % len(membres)
-    receveur = membres[index]
-    texte = f"Tour de {nom} :\n\n"
-    for i, membre in enumerate(membres, 1):
-        texte += f"{i}. {membre}\n"
-    texte += f"\nC'est a {receveur} de recevoir ce tour."
-    await update.message.reply_text(texte)
-    
+    await update.message.reply_text("Test tour OK")
 
 if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
