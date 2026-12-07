@@ -139,11 +139,20 @@ async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if nom not in tontines:
             await update.message.reply_text("Tontine introuvable")
             return
-        LIAISONS[(nom, prenom.lower())] = numero
-        await update.message.reply_text(f"✅ {prenom} lié au numéro {numero} dans {nom}")
-    except:
-        await update.message.reply_text("Utilise : /lier_membre mh Prenom Numero")
+        LIAISONS = {}
 
+async def lier_membre(update, context):
+    if len(context.args) < 3:
+        await update.message.reply_text("Utilise : /lier_membre mh Prenom Numero")
+        return
+    nom = context.args[0].lower()
+    prenom = context.args[1]
+    numero = context.args[2]
+    if nom not in tontines:
+        await update.message.reply_text("Tontine introuvable")
+        return
+    LIAISONS[(nom, prenom.lower())] = numero
+    await update.message.reply_text(f"✅ {prenom} lié au numéro {numero} dans {nom}")
 def lire_texte(image_bytes):
     img = Image.open(io.BytesIO(image_bytes)).convert("L")
     if img.width < 1000:
