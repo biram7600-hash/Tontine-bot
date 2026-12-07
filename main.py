@@ -13,6 +13,7 @@ CHEMIN = storage.chemin_fichier()
 ETAT = storage.charger(CHEMIN)
 ETAT.setdefault("mode_test", False)
 tontines = ETAT["tontines"]
+LIAISONS = {}
 for _t in tontines.values():
     cycle.normaliser(_t)
 print("Données :", CHEMIN, "-", len(tontines), "tontine(s) chargée(s)")
@@ -129,8 +130,6 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except ValueError:
         await update.message.reply_text("Utilise : /creer Famille 5000 5")
         
-LIAISONS = {}
-
 async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
         nom = context.args[0].lower()
