@@ -129,7 +129,7 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except ValueError:
         await update.message.reply_text("Utilise : /creer Famille 5000 5")
         
-        LIAISONS = {}
+LIAISONS = {}
 
 async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
