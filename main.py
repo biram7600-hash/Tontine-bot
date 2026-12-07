@@ -197,29 +197,14 @@ MSG_DEJA_UTILISEE = "❌ Cette preuve a déjà été utilisée."
 MSG_TROP_ANCIENNE = "❌ Capture trop ancienne."
 MSG_PAS_DE_DATE = "❌ Je ne vois pas la date sur cette capture. Renvoie une capture complète du paiement du jour."
 
-async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user.first_name or "membre"
-    text = ""
-    try:
-        photo = await update.message.photo[-1].get_file()
-        data = bytes(await asyncio.wait_for(photo.download_as_bytearray(), timeout=10))
-        empreintes = [hashlib.sha256(data).hexdigest(), "tg:" + (photo.file_unique_id or "")]
-        if any(h in ETAT["hashes"] for h in empreintes):
-            await update.message.reply_text(MSG_DEJA_UTILISEE)
-            return
-        text = await asyncio.wait_for(asyncio.to_thread(lire_texte, data), timeout=8)
-    except Exception as e:
-        print("Lecture de la preuve impossible:", repr(e))
-    montant = extraire_montant(text)
-    if not montant:
-        await update.message.reply_text(MSG_PAS_DE_MONTANT)
+caption = (update.message.caption or "").strip()
+    m = re.search(r"(\d+)", caption.replace(".", "").replace(",", "").replace(" ", ""))
+    if not m:
+        await update.message.reply_text("Envoie ta photo avec le montant en légende. Ex : envoie la photo et écris en légende : 3000")
         return
-    dates = extraire_dates(text)
-    if not dates:
-        await update.message.reply_text(MSG_PAS_DE_DATE)
-        return
-    if aujourdhui() not in dates:
-        await update.message.reply_text(MSG_TROP_ANCIENNE)
+    montant = int(m.group(1))
+    if montant <= 0:
+        await update.message.reply_text("Montant invalide. Mets en légende : 3000")
         return
     ETAT["hashes"].extend(empreintes)
     preuves.append({"membre": user, "user_id": update.effective_user.id, "montant": montant, "valide": False, "tontine": None})
