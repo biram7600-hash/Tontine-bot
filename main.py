@@ -137,9 +137,15 @@ async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
         numero = context.args[2]
         if nom not in tontines:
             await update.message.reply_text("Tontine introuvable")
+            async def valider(update, context):
+    if len(context.args) < 2:
+        await update.message.reply_text("Utilise : /valider mh Prenom")
+        return
+    nom = context.args[0].lower()
+    prenom = context.args[1]
+    await update.message.reply_text(f"✅ {prenom} validé pour {nom} ! Paiement confirmé.")
             return
-        LIAISONS = {}
-
+        
 async def lier_membre(update, context):
     if len(context.args) < 3:
         await update.message.reply_text("Utilise : /lier_membre mh Prenom Numero")
