@@ -207,19 +207,19 @@ caption = (update.message.caption or "").strip()
         await update.message.reply_text("Montant invalide. Mets en légende : 3000")
         return
     ETAT["hashes"].extend(empreintes)
-    preuves.append({"membre": user, "user_id": update.effective_user.id, "montant": montant, "valide": False, "tontine": None})
-    save()
-    await update.message.reply_text(
-        f"🧾 Preuve reçue de {user} : Montant détecté {montant} FCFA. "
-        f"Tape /valider [nom_tontine] [nom_membre] {montant} pour confirmer.")
-
-def avertissement_montant(nom, montant):
-    attendu = tontines[nom].get("montant")
-    if attendu and montant != attendu:
-        return f"\n⚠️ Attention : la cotisation de {nom} est de {attendu} FCFA, ce montant est différent."
-    return ""
-
-async def enregistrer_paiement(update, nom, t, membre, montant, preuve, manuel=False):
+    # Validation manuelle : on prend le montant attendu de /cotiser
+    montant = None
+    for tont in tontines.values():
+        att = tont.get("attente", {})
+        for mbr, infos in att.items():
+            if infos.get("user_id") == update.effective_user.id:
+                montant = tont.get("montant")
+                break
+        if montant:
+            break
+    if not montant:
+        await update.message.reply_text("Fais d'abord /cotiser mh moody, puis envoie ta photo.")
+        return
     """Marque le membre payé pour le tour. preuve=None : validation sans capture (admin, mode test ou manuelle)."""
     test = ETAT["mode_test"]
     if preuve:
