@@ -16,7 +16,9 @@ tontines = ETAT["tontines"]
 for _t in tontines.values():
     cycle.normaliser(_t)
 print("Données :", CHEMIN, "-", len(tontines), "tontine(s) chargée(s)")
-
+def generer_code():
+    import string
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 def _admin_id():
     return str(os.getenv("ADMIN_ID") or "").strip()
 
