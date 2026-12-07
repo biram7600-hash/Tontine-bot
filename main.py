@@ -128,6 +128,21 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(texte, parse_mode="Markdown")
     except ValueError:
         await update.message.reply_text("Utilise : /creer Famille 5000 5")
+        
+        LIAISONS = {}
+
+async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        nom = context.args[0].lower()
+        prenom = context.args[1]
+        numero = context.args[2]
+        if nom not in tontines:
+            await update.message.reply_text("Tontine introuvable")
+            return
+        LIAISONS[(nom, prenom.lower())] = numero
+        await update.message.reply_text(f"✅ {prenom} lié au numéro {numero} dans {nom}")
+    except:
+        await update.message.reply_text("Utilise : /lier_membre mh Prenom Numero")
 
 def lire_texte(image_bytes):
     img = Image.open(io.BytesIO(image_bytes)).convert("L")
@@ -475,6 +490,7 @@ if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("creer", creer))
+    application.add_handler(CommandHandler("lier_membre", lier_membre))
     app.add_handler(CommandHandler("rejoindre", rejoindre))
     app.add_handler(CommandHandler("liste", liste))
     app.add_handler(CommandHandler("cotiser", cotiser))
