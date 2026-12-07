@@ -8,6 +8,8 @@ MOTIFS_MONTANT = (
     r"(?<!\d)(?<!\d[ \u202f\u00a0])(\d{1,3}(?:[ \u202f\u00a0]\d{3})+)" + DEVISE,
     # 5000 F : nombre simple (7 chiffres max : au-delà c'est un identifiant ou un téléphone)
     r"(?<![\d.,])(\d{1,7})" + DEVISE,
+    r"(Montant[^\d\n]{0,20}\d{1,3}(?:[.,]\d{3})+)",
+    
 )
 # lignes écrites par le bot lui-même (capture d'écran d'une conversation avec le bot)
 LIGNE_DU_BOT = re.compile(r"/valider|détecté|detecte|Preuve re[cç]ue|Tape\b", re.IGNORECASE)
