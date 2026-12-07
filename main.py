@@ -197,14 +197,17 @@ MSG_DEJA_UTILISEE = "❌ Cette preuve a déjà été utilisée."
 MSG_TROP_ANCIENNE = "❌ Capture trop ancienne."
 MSG_PAS_DE_DATE = "❌ Je ne vois pas la date sur cette capture. Renvoie une capture complète du paiement du jour."
 
-caption = (update.message.caption or "").strip()
-    m = re.search(r"(\d+)", caption.replace(".", "").replace(",", "").replace(" ", ""))
-    if not m:
-        await update.message.reply_text("Envoie ta photo avec le montant en légende. Ex : envoie la photo et écris en légende : 3000")
-        return
-    montant = int(m.group(1))
-    if montant <= 0:
-        await update.message.reply_text("Montant invalide. Mets en légende : 3000")
+montant = None
+    for tont in tontines.values():
+        att = tont.get("attente", {})
+        for mbr, infos in att.items():
+            if infos.get("user_id") == update.effective_user.id:
+                montant = tont.get("montant")
+                break
+        if montant:
+            break
+    if not montant:
+        await update.message.reply_text("Fais d'abord /cotiser mh moody, puis envoie ta photo.")
         return
     ETAT["hashes"].extend(empreintes)
     # Validation manuelle : on prend le montant attendu de /cotiser
