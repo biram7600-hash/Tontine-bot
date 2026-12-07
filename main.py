@@ -490,7 +490,7 @@ if __name__ == "__main__":
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("creer", creer))
-    application.add_handler(CommandHandler("lier_membre", lier_membre))
+    app.add_handler(CommandHandler("lier_membre", lier_membre))
     app.add_handler(CommandHandler("rejoindre", rejoindre))
     app.add_handler(CommandHandler("liste", liste))
     app.add_handler(CommandHandler("cotiser", cotiser))
