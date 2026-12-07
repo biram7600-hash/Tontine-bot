@@ -9,6 +9,7 @@ MOTIFS_MONTANT = (
     # 5000 F : nombre simple (7 chiffres max : au-delà c'est un identifiant ou un téléphone)
     r"(?<![\d.,])(\d{1,7})" + DEVISE,
     r"(Montant[^\d\n]{0,20}\d{1,3}(?:[.,]\d{3})+)",
+    r"(?<!\d[.,])(\d{1,3}(?:[.,]\d{3})+)(?![\d.,])",
     
 )
 # lignes écrites par le bot lui-même (capture d'écran d'une conversation avec le bot)
