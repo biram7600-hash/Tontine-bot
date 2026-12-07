@@ -132,7 +132,7 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         LIAISONS = {}
 
 async def lier_membre(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    try:
+    
         nom = context.args[0].lower()
         prenom = context.args[1]
         numero = context.args[2]
