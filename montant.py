@@ -62,8 +62,7 @@ def _montants_ligne(ligne):
     return trouves
 
 def extraire_montant(text):
-    """Prend le montant de la ligne 'Montant / Envoyé' en priorité.
-    Sinon, prend le plus petit montant plausible (pas le solde)."""
+    montants_recu = []
     montants_prioritaires = []
     montants_normaux = []
 
@@ -75,25 +74,21 @@ def extraire_montant(text):
         trouves = _montants_ligne(ligne)
         if not trouves:
             continue
-        if LIGNES_PRIORITAIRES.search(ligne):
+        # PRIORITÉ 1 : "Montant reçu" -> c'est ce que le membre a vraiment reçu
+        if re.search(r"montant\s+re[cç]u", ligne, re.IGNORECASE):
+            montants_recu += trouves
+        elif LIGNES_PRIORITAIRES.search(ligne):
             montants_prioritaires += trouves
         else:
             montants_normaux += trouves
 
-    # 1. Priorité : ligne Montant / Envoyé
+    if montants_recu:
+        return montants_recu[0]  # -> 5000 pour ta capture Lisa
     if montants_prioritaires:
         return montants_prioritaires[0]
-
-    # 2. Sinon : on prend le PLUS PETIT, pas le plus grand.
-    # Le solde est toujours plus grand que le montant envoyé.
-    # Ex: solde 158415, montant 5000 -> on veut 5000
     if montants_normaux:
-        # On filtre les montants absurdes > 1 000 000 (c'est un solde ou un ID)
         plausibles = [m for m in montants_normaux if m <= 1000000]
-        if plausibles:
-            return min(plausibles)
-        return min(montants_normaux)
-
+        return min(plausibles) if plausibles else min(montants_normaux)
     return None
 
 # ---------- dates ----------
