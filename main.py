@@ -1,13 +1,10 @@
-import os, re, io, threading, random, asyncio, hashlib
-from datetime import datetime, timezone
+import os, io, threading, random, hashlib
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
-import pytesseract
-from montant import extraire_montant, extraire_dates
 import storage
 import cycle
-from PIL import Image, ImageOps
 
 CHEMIN = storage.chemin_fichier()
 ETAT = storage.charger(CHEMIN)
@@ -19,10 +16,6 @@ for _t in tontines.values():
     cycle.normaliser(_t)
 
 print("Données :", CHEMIN, "-", len(tontines), "tontine(s) chargée(s)")
-
-def generer_code():
-    import string
-    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
 def _admin_id():
     return str(os.getenv("ADMIN_ID") or "").strip()
@@ -39,9 +32,6 @@ async def myid(update, context):
 
 MSG_MODE_TEST_ACTIF = "⚠️ MODE TEST ACTIF - Preuve non vérifiée - Activé par Admin"
 MSG_DEJA_UTILISEE = "❌ Cette preuve a déjà été utilisée."
-MSG_TROP_ANCIENNE = "❌ Capture trop ancienne."
-MSG_PAS_DE_DATE = "❌ Je ne vois pas la date sur cette capture. Renvoie une capture complète du paiement du jour."
-MSG_PAS_DE_MONTANT = "❌ Je ne vois pas de montant sur cette capture. Il n'y a pas le montant demandé."
 
 def bandeau_test():
     return "\n" + MSG_MODE_TEST_ACTIF if ETAT.get("mode_test") else ""
@@ -78,19 +68,6 @@ def toujours_repondre(f):
             except Exception:
                 pass
     return wrapper
-
-# ---------- Fonctions utilitaires ----------
-
-def lire_texte(image_bytes):
-    img = Image.open(io.BytesIO(image_bytes)).convert("L")
-    img = img.resize((int(img.width * 2.5), int(img.height * 2.5)), Image.LANCZOS)
-    img = ImageOps.autocontrast(img, cutoff=2)
-    try:
-        text = pytesseract.image_to_string(img, lang="eng+fra", config="--psm 6", timeout=15)
-    except Exception:
-        text = pytesseract.image_to_string(img, lang="eng", config="--psm 6", timeout=15)
-    print("TEXTE LU:", repr(text))
-    return text
 
 def aujourdhui():
     return datetime.now().date()
@@ -229,16 +206,12 @@ async def valider(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"Aucune preuve en attente pour {membre}. Il doit d'abord envoyer sa capture en photo.")
         return
     if len(context.args) < 3:
-        indice = preuve["montant"] if preuve else t.get("montant", "")
-        await update.message.reply_text(f"Précise le montant détecté : /valider {nom} {membre} {indice}")
+        await update.message.reply_text(f"Précise le montant que tu as vu sur la capture : /valider {nom} {membre} MONTANT")
         return
     try:
         montant = int(context.args[2])
     except ValueError:
         await update.message.reply_text("Le montant doit être un nombre. Ex : /valider famille Aminata 5000")
-        return
-    if preuve and montant != preuve["montant"]:
-        await update.message.reply_text(f"❌ Montant différent de celui détecté sur la capture ({preuve['montant']} FCFA). Validation refusée.")
         return
     await enregistrer_paiement(update, nom, t, membre, montant, preuve)
 
@@ -454,10 +427,11 @@ async def tirage(update: Update, context: ContextTypes.DEFAULT_TYPE):
         texte += bandeau_test()
         await update.message.reply_text(texte)
 
-# ---------- Réception des captures ----------
+# ---------- Réception des captures - SANS OCR ----------
 
 @toujours_repondre
 async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # On ne lit PAS la capture. On l'enregistre juste, c'est l'admin qui la lit avec ses yeux.
     if update.message.photo:
         photo = update.message.photo[-1]
         f = await photo.get_file()
@@ -472,40 +446,19 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if p.get("hash") == empreinte:
             await update.message.reply_text(MSG_DEJA_UTILISEE)
             return
-    try:
-        texte = lire_texte(image_bytes)
-    except Exception as e:
-        print("OCR erreur:", repr(e))
-        await update.message.reply_text("⚠️ Je n'arrive pas à lire la capture, renvoie une capture plus nette.")
-        return
-    if not texte or len(texte.strip()) < 5:
-        await update.message.reply_text("⚠️ Je n'arrive pas à lire la capture, renvoie une capture plus nette.")
-        return
-    montant = extraire_montant(texte)
-    if not montant:
-        await update.message.reply_text(MSG_PAS_DE_MONTANT)
-        return
-    dates = extraire_dates(texte)
-    if not dates:
-        await update.message.reply_text(MSG_PAS_DE_DATE)
-        return
-    date_capture = max(dates)
-    if date_capture != aujourdhui() and not ETAT.get("mode_test"):
-        await update.message.reply_text(MSG_TROP_ANCIENNE + f" (date vue : {date_capture})")
-        return
     user = update.effective_user
     membre = user.first_name or "membre"
     preuves.append({
         "membre": membre,
         "user_id": user.id if user else None,
-        "montant": montant,
+        "montant": 0,
         "valide": False,
         "tontine": None,
         "hash": empreinte,
-        "date": str(date_capture),
+        "date": str(aujourdhui()),
     })
     save()
-    await update.message.reply_text(f"📸 Capture reçue : {montant} FCFA du {date_capture}.\nFais d'abord /cotiser NomTontine {membre} puis l'admin fera /valider NomTontine {membre} {montant}")
+    await update.message.reply_text(f"📸 Capture reçue de {membre}.\n⏳ En attente de validation par l'admin.\nAdmin, regarde la capture et fais /valider NomTontine {membre} MONTANT")
 
 # ---------- Lancement ----------
 
@@ -528,7 +481,6 @@ if __name__ == "__main__":
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
     app.add_handler(MessageHandler(filters.Document.IMAGE, photo_handler))
-    app.add_handler(MessageHandler(filters.Document.PDF, photo_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
     async def erreur(update, context):
         print("Erreur non gérée:", repr(context.error))
