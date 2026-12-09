@@ -1,5 +1,4 @@
-import os, logging, threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import os, logging, asyncio
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
 
@@ -7,23 +6,26 @@ logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
-# Petit serveur juste pour que Render voit un port et ne coupe pas le bot
-# Ça ne touche pas au bot, c'est dans un autre thread
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.end_headers()
-        self.wfile.write(b"Bot is alive")
-    def log_message(self, *args):
-        pass
-
-def keep_alive():
-    port = int(os.environ.get("PORT", 10000))
-    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
-
-threading.Thread(target=keep_alive, daemon=True).start()
-
 DATA = {}
+
+# Petit serveur web en asyncio, juste pour ouvrir le port pour Render
+# Pas de threading, donc pas d'erreur event loop
+async def handle_http(reader, writer):
+    try:
+        await reader.read(1024)
+        writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 12\r\n\r\nBot is alive")
+        await writer.drain()
+    except Exception:
+        pass
+    finally:
+        writer.close()
+
+async def keep_alive():
+    port = int(os.environ.get("PORT", 10000))
+    server = await asyncio.start_server(handle_http, "0.0.0.0", port)
+    print(f"Serveur web sur port {port}")
+    async with server:
+        await server.serve_forever()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
@@ -102,7 +104,9 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.\nAdmin fait : /valider nom membre montant")
 
-def main():
+async def main():
+    # On lance le petit serveur web en même temps que le bot
+    asyncio.create_task(keep_alive())
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("myid", myid))
@@ -113,7 +117,10 @@ def main():
     app.add_handler(CommandHandler("solde", solde))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     print("Bot lancé")
-    app.run_polling()
+    await app.initialize()
+    await app.start()
+    await app.updater.start_polling()
+    await asyncio.Event().wait()
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
