@@ -8,8 +8,6 @@ ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
 DATA = {}
 
-# Petit serveur web en asyncio, juste pour ouvrir le port pour Render
-# Pas de threading, donc pas d'erreur event loop
 async def handle_http(reader, writer):
     try:
         await reader.read(1024)
@@ -28,7 +26,7 @@ async def keep_alive():
         await server.serve_forever()
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
+    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/liste Famille - Voir membres\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
 
 async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
@@ -61,6 +59,20 @@ async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"✅ {membre} a rejoint {nom} !\nMembres : {len(DATA[nom]['membres'])}/{DATA[nom]['nb']}\nListe : {', '.join(DATA[nom]['membres'])}")
     except Exception as e:
         await update.message.reply_text(f"Utilise : /rejoindre Famille Biram\nErreur : {e}")
+
+async def liste(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        nom = context.args[0]
+        if nom not in DATA:
+            await update.message.reply_text(f"❌ Tontine {nom} n'existe pas.")
+            return
+        v = DATA[nom]
+        txt = f"👥 Liste {nom}\nMembres : {len(v['membres'])}/{v['nb']}\nMontant : {v['montant']} FCFA\n\n"
+        for i, m in enumerate(v["membres"], 1):
+            txt += f"{i}. {m}\n"
+        await update.message.reply_text(txt)
+    except Exception as e:
+        await update.message.reply_text(f"Utilise : /liste Famille\nErreur : {e}")
 
 async def cotiser(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
@@ -105,13 +117,13 @@ async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.\nAdmin fait : /valider nom membre montant")
 
 async def main():
-    # On lance le petit serveur web en même temps que le bot
     asyncio.create_task(keep_alive())
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(CommandHandler("creer", creer))
     app.add_handler(CommandHandler("rejoindre", rejoindre))
+    app.add_handler(CommandHandler("liste", liste))
     app.add_handler(CommandHandler("cotiser", cotiser))
     app.add_handler(CommandHandler("valider", valider))
     app.add_handler(CommandHandler("solde", solde))
