@@ -1,4 +1,4 @@
-import os, logging, asyncio
+import os, logging, asyncio, json
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
 
@@ -6,7 +6,28 @@ logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
-DATA = {}
+FICHIER = "data.json"
+
+# --- SAUVEGARDE ---
+def charger():
+    if os.path.exists(FICHIER):
+        try:
+            with open(FICHIER, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except:
+            return {}
+    return {}
+
+def sauvegarder():
+    try:
+        with open(FICHIER, "w", encoding="utf-8") as f:
+            json.dump(DATA, f, ensure_ascii=False, indent=2)
+        print("Sauvegardé")
+    except Exception as e:
+        print(f"Erreur sauvegarde: {e}")
+
+DATA = charger()
+print(f"Chargé: {list(DATA.keys())}")
 
 async def handle_http(reader, writer):
     try:
@@ -38,7 +59,8 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         nom, montant, nb = context.args[0], int(context.args[1]), int(context.args[2])
         total = montant * nb
         DATA[nom] = {"montant": montant, "nb": nb, "membres": [], "cotisations": {}}
-        await update.message.reply_text(f"✅ Tontine {nom} créée !\nPar personne : {montant} FCFA\nMembres max : {nb}\nTu reçois par tour : {total} FCFA\n\nLes autres font : /rejoindre {nom} LeurNom")
+        sauvegarder()
+        await update.message.reply_text(f"✅ Tontine {nom} créée et sauvegardée !\nPar personne : {montant} FCFA\nMembres max : {nb}\nTu reçois par tour : {total} FCFA\n\nLes autres font : /rejoindre {nom} LeurNom")
     except Exception as e:
         await update.message.reply_text(f"Utilise : /creer Famille 5000 5\nErreur : {e}")
 
@@ -56,6 +78,7 @@ async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         DATA[nom]["membres"].append(membre)
         DATA[nom]["cotisations"][membre] = 0
+        sauvegarder()
         await update.message.reply_text(f"✅ {membre} a rejoint {nom} !\nMembres : {len(DATA[nom]['membres'])}/{DATA[nom]['nb']}\nListe : {', '.join(DATA[nom]['membres'])}")
     except Exception as e:
         await update.message.reply_text(f"Utilise : /rejoindre Famille Biram\nErreur : {e}")
@@ -94,7 +117,8 @@ async def valider(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"❌ Tontine {nom} n'existe pas.")
             return
         DATA[nom]["cotisations"][membre] = DATA[nom]["cotisations"].get(membre, 0) + montant
-        await update.message.reply_text(f"✅ Paiement de {membre} validé : {montant} FCFA pour {nom}")
+        sauvegarder()
+        await update.message.reply_text(f"✅ Paiement de {membre} validé et sauvegardé : {montant} FCFA pour {nom}")
     except Exception as e:
         await update.message.reply_text(f"Utilise : /valider Famille Biram 5000\nErreur : {e}")
 
