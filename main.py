@@ -1,4 +1,5 @@
-import os, logging, asyncio
+import os, logging, threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
 
@@ -6,10 +7,26 @@ logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
+# Petit serveur juste pour que Render voit un port et ne coupe pas le bot
+# Ça ne touche pas au bot, c'est dans un autre thread
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"Bot is alive")
+    def log_message(self, *args):
+        pass
+
+def keep_alive():
+    port = int(os.environ.get("PORT", 10000))
+    HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+threading.Thread(target=keep_alive, daemon=True).start()
+
 DATA = {}
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/start - Menu\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
+    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
 
 async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
@@ -85,7 +102,7 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.\nAdmin fait : /valider nom membre montant")
 
-async def main():
+def main():
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("myid", myid))
@@ -96,10 +113,7 @@ async def main():
     app.add_handler(CommandHandler("solde", solde))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     print("Bot lancé")
-    await app.initialize()
-    await app.start()
-    await app.updater.start_polling()
-    await asyncio.Event().wait()
+    app.run_polling()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
