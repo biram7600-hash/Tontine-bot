@@ -490,7 +490,7 @@ async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     # On prend la date la plus récente trouvée
     date_capture = max(dates)
-    if date_capture != aujourdhui():
+        if date_capture != aujourdhui() and not ETAT.get("mode_test"):
         await update.message.reply_text(MSG_TROP_ANCIENNE + f" (date vue : {date_capture})")
         return
 
