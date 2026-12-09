@@ -1,4 +1,4 @@
-import os, threading, asyncio, logging
+import os, threading, logging
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from telegram import Update
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, ContextTypes, filters
@@ -7,7 +7,6 @@ logging.basicConfig(level=logging.INFO)
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 
-# Pour garder Render éveillé
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
@@ -22,7 +21,6 @@ def keep_alive():
 
 threading.Thread(target=keep_alive, daemon=True).start()
 
-# Petite mémoire en attendant, pas de fichier externe
 DATA = {}
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -54,7 +52,7 @@ async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.")
 
-async def main():
+def main():
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("myid", myid))
@@ -62,7 +60,7 @@ async def main():
     app.add_handler(CommandHandler("solde", solde))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     print("Bot lancé")
-    await app.run_polling()
+    app.run_polling()
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()
