@@ -9,7 +9,7 @@ ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
 DATA = {}
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\nTape /myid pour voir ton ID.\nTape /creer Famille 5000 5 pour tester.")
+    await update.message.reply_text("Salam, bot Tontine est en ligne ✅\n\n/start - Menu\n/creer Famille 5000 5 - Créer\n/rejoindre Famille Biram - Rejoindre\n/cotiser Famille Biram - Cotiser\n/solde Famille - Voir solde\n/myid - Voir ton ID")
 
 async def myid(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
@@ -20,28 +20,79 @@ async def creer(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         nom, montant, nb = context.args[0], int(context.args[1]), int(context.args[2])
         total = montant * nb
-        DATA[nom] = {"montant": montant, "nb": nb, "membres": []}
-        await update.message.reply_text(f"✅ Tontine {nom} créée !\nPar personne : {montant} FCFA\nTu reçois par tour : {total} FCFA")
+        DATA[nom] = {"montant": montant, "nb": nb, "membres": [], "cotisations": {}}
+        await update.message.reply_text(f"✅ Tontine {nom} créée !\nPar personne : {montant} FCFA\nMembres max : {nb}\nTu reçois par tour : {total} FCFA\n\nLes autres font : /rejoindre {nom} LeurNom")
     except Exception as e:
         await update.message.reply_text(f"Utilise : /creer Famille 5000 5\nErreur : {e}")
 
-async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not DATA:
-        await update.message.reply_text("Aucune tontine créée pour le moment.")
+async def rejoindre(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        nom, membre = context.args[0], context.args[1]
+        if nom not in DATA:
+            await update.message.reply_text(f"❌ Tontine {nom} n'existe pas. Crée-la avec /creer {nom} 5000 5")
+            return
+        if membre in DATA[nom]["membres"]:
+            await update.message.reply_text(f"{membre} est déjà dans {nom}.")
+            return
+        if len(DATA[nom]["membres"]) >= DATA[nom]["nb"]:
+            await update.message.reply_text(f"❌ {nom} est déjà complète.")
+            return
+        DATA[nom]["membres"].append(membre)
+        DATA[nom]["cotisations"][membre] = 0
+        await update.message.reply_text(f"✅ {membre} a rejoint {nom} !\nMembres : {len(DATA[nom]['membres'])}/{DATA[nom]['nb']}\nListe : {', '.join(DATA[nom]['membres'])}")
+    except Exception as e:
+        await update.message.reply_text(f"Utilise : /rejoindre Famille Biram\nErreur : {e}")
+
+async def cotiser(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        nom, membre = context.args[0], context.args[1]
+        if nom not in DATA:
+            await update.message.reply_text(f"❌ Tontine {nom} n'existe pas.")
+            return
+        await update.message.reply_text(f"👍 {membre}, envoie maintenant ta capture Wave / Orange Money pour {nom}.")
+    except Exception as e:
+        await update.message.reply_text(f"Utilise : /cotiser Famille Biram\nErreur : {e}")
+
+async def valider(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if update.effective_user.id != ADMIN_ID:
+        await update.message.reply_text("❌ Seul l'admin peut valider.")
         return
-    txt = ""
-    for nom, v in DATA.items():
-        txt += f"{nom} : {v['montant']} FCFA x {v['nb']} membres\n"
-    await update.message.reply_text(txt)
+    try:
+        nom, membre, montant = context.args[0], context.args[1], int(context.args[2])
+        if nom not in DATA:
+            await update.message.reply_text(f"❌ Tontine {nom} n'existe pas.")
+            return
+        DATA[nom]["cotisations"][membre] = DATA[nom]["cotisations"].get(membre, 0) + montant
+        await update.message.reply_text(f"✅ Paiement de {membre} validé : {montant} FCFA pour {nom}")
+    except Exception as e:
+        await update.message.reply_text(f"Utilise : /valider Famille Biram 5000\nErreur : {e}")
+
+async def solde(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        nom = context.args[0]
+        if nom not in DATA:
+            await update.message.reply_text(f"❌ Tontine {nom} n'existe pas.")
+            return
+        v = DATA[nom]
+        txt = f"📊 Solde {nom}\nMontant : {v['montant']} FCFA\nMembres : {len(v['membres'])}/{v['nb']}\n\n"
+        for m in v["membres"]:
+            paye = v["cotisations"].get(m, 0)
+            txt += f"- {m} : {paye} FCFA\n"
+        await update.message.reply_text(txt)
+    except Exception as e:
+        await update.message.reply_text(f"Utilise : /solde Famille\nErreur : {e}")
 
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.")
+    await update.message.reply_text("📸 Capture reçue ✅\nEn attente de validation par l'admin.\nAdmin fait : /valider nom membre montant")
 
 async def main():
     app = ApplicationBuilder().token(TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(CommandHandler("creer", creer))
+    app.add_handler(CommandHandler("rejoindre", rejoindre))
+    app.add_handler(CommandHandler("cotiser", cotiser))
+    app.add_handler(CommandHandler("valider", valider))
     app.add_handler(CommandHandler("solde", solde))
     app.add_handler(MessageHandler(filters.PHOTO, on_photo))
     print("Bot lancé")
