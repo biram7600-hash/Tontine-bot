@@ -7,7 +7,7 @@ import pytesseract
 from montant import extraire_montant, extraire_dates
 import storage
 import cycle
-from PIL import Image
+from PIL import Image, ImageOps
 
 CHEMIN = storage.chemin_fichier()
 ETAT = storage.charger(CHEMIN)
@@ -83,14 +83,17 @@ def toujours_repondre(f):
 
 def lire_texte(image_bytes):
     img = Image.open(io.BytesIO(image_bytes)).convert("L")
-    if img.width < 1000:
-        img = img.resize((img.width * 2, img.height * 2))
-    text = pytesseract.image_to_string(img, lang="eng", timeout=5)
-    print("TEXTE LU:", text)
+    img = img.resize((int(img.width * 2.5), int(img.height * 2.5)), Image.LANCZOS)
+    img = ImageOps.autocontrast(img, cutoff=2)
+    try:
+        text = pytesseract.image_to_string(img, lang="eng+fra", config="--psm 6", timeout=15)
+    except Exception:
+        text = pytesseract.image_to_string(img, lang="eng", config="--psm 6", timeout=15)
+    print("TEXTE LU:", repr(text))
     return text
 
 def aujourdhui():
-    return datetime.now(timezone.utc).date()
+    return datetime.now().date()
 
 preuves = ETAT["preuves"]
 
@@ -110,7 +113,6 @@ def avertissement_montant(nom, montant):
     return ""
 
 async def enregistrer_paiement(update, nom, t, membre, montant, preuve, manuel=False):
-    """Marque le membre payé pour le tour. preuve=None : validation sans capture."""
     test = ETAT.get("mode_test", False)
     if preuve:
         preuve["valide"] = True
@@ -456,45 +458,41 @@ async def tirage(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @toujours_repondre
 async def photo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # 1. On récupère la photo en bytes
-    photo = update.message.photo[-1]
-    f = await photo.get_file()
+    if update.message.photo:
+        photo = update.message.photo[-1]
+        f = await photo.get_file()
+    elif update.message.document:
+        f = await update.message.document.get_file()
+    else:
+        return
     image_bytes = await f.download_as_bytearray()
     image_bytes = bytes(image_bytes)
-
-    # 2. Anti-doublon par hash de l'image
     empreinte = hashlib.sha256(image_bytes).hexdigest()
     for p in preuves:
         if p.get("hash") == empreinte:
             await update.message.reply_text(MSG_DEJA_UTILISEE)
             return
-
-    # 3. OCR
     try:
         texte = lire_texte(image_bytes)
     except Exception as e:
         print("OCR erreur:", repr(e))
         await update.message.reply_text("⚠️ Je n'arrive pas à lire la capture, renvoie une capture plus nette.")
         return
-
-    # 4. Montant
+    if not texte or len(texte.strip()) < 5:
+        await update.message.reply_text("⚠️ Je n'arrive pas à lire la capture, renvoie une capture plus nette.")
+        return
     montant = extraire_montant(texte)
     if not montant:
         await update.message.reply_text(MSG_PAS_DE_MONTANT)
         return
-
-    # 5. Date - doit être aujourd'hui
     dates = extraire_dates(texte)
     if not dates:
         await update.message.reply_text(MSG_PAS_DE_DATE)
         return
-    # On prend la date la plus récente trouvée
     date_capture = max(dates)
-        if date_capture != aujourdhui() and not ETAT.get("mode_test"):
+    if date_capture != aujourdhui() and not ETAT.get("mode_test"):
         await update.message.reply_text(MSG_TROP_ANCIENNE + f" (date vue : {date_capture})")
         return
-
-    # 6. On enregistre en attente, on ne valide pas tout seul
     user = update.effective_user
     membre = user.first_name or "membre"
     preuves.append({
@@ -529,8 +527,9 @@ if __name__ == "__main__":
     app.add_handler(CommandHandler("mode_test", mode_test))
     app.add_handler(CommandHandler("myid", myid))
     app.add_handler(MessageHandler(filters.PHOTO, photo_handler))
+    app.add_handler(MessageHandler(filters.Document.IMAGE, photo_handler))
+    app.add_handler(MessageHandler(filters.Document.PDF, photo_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, guide))
-
     async def erreur(update, context):
         print("Erreur non gérée:", repr(context.error))
         if isinstance(update, Update) and update.effective_message:
