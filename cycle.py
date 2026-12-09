@@ -1,100 +1,70 @@
-"""Logique du cycle d'une tontine : ordre des membres, paiements du tour, bénéficiaire, tirage."""
-
 def normaliser(t):
     t.setdefault("membres", [])
+    t.setdefault("montant", 0)
     t.setdefault("tour", 1)
-    t.setdefault("recus", [])            # membres qui ont déjà reçu dans le cycle en cours
-    t.setdefault("paiements_tour", {})   # membre -> montant validé pour le tour en cours
-    t.setdefault("attente", {})          # membre -> {"user_id", "nom_telegram"} : cotisation déclarée, pas encore validée
+    t.setdefault("paiements_tour", {})
+    t.setdefault("attente", {})
+    t.setdefault("cotisations", {})
     t.setdefault("historique", [])
-    t.setdefault("montant", None)
+    t.setdefault("ordre_tirage", [])
     return t
 
 def trouver_membre(t, nom):
-    if not nom:
-        return None
-    nom = nom.strip()
+    nom = str(nom).strip().lower()
     for m in t["membres"]:
-        if m.lower() == nom.lower():
+        if m.lower() == nom or nom in m.lower() or m.lower() in nom:
             return m
     return None
 
-def ajouter_membre(t, nom):
-    """Ajoute à la fin de l'ordre. Renvoie (ajouté, position)."""
-    nom = nom.strip()
-    existant = trouver_membre(t, nom)
-    if existant:
-        return False, t["membres"].index(existant) + 1
-    t["membres"].append(nom)
+def ajouter_membre(t, membre):
+    membre = str(membre).strip()
+    for i, m in enumerate(t["membres"], 1):
+        if m.lower() == membre.lower():
+            return False, i
+    t["membres"].append(membre)
     return True, len(t["membres"])
 
 def ont_paye(t):
     return [m for m in t["membres"] if m in t["paiements_tour"]]
 
-def impayes(t):
-    return [m for m in t["membres"] if m not in t["paiements_tour"]]
-
 def en_attente(t):
-    return [m for m in impayes(t) if m in t["attente"]]
+    return [m for m in t["membres"] if m in t.get("attente", {}) and m not in t["paiements_tour"]]
+
+def impayes(t):
+    return [m for m in t["membres"] if m not in t["paiements_tour"] and m not in t.get("attente", {})]
 
 def collecte(t):
     return sum(t["paiements_tour"].values())
 
 def cagnotte(t):
-    """Ce que reçoit le bénéficiaire : cotisation x nombre de membres."""
-    if t.get("montant"):
-        return t["montant"] * len(t["membres"])
-    return collecte(t)
-
-def beneficiaire(t):
-    """Premier membre, dans l'ordre, qui n'a pas encore reçu dans ce cycle. None si tout le monde a reçu."""
-    for m in t["membres"]:
-        if m not in t["recus"]:
-            return m
-    return None
+    return (t.get("montant") or 0) * len(t["membres"])
 
 def beneficiaire_du_tour(t):
-    """Qui va recevoir à ce tour. Si le cycle est fini, on recommence par le 1er."""
-    b = beneficiaire(t)
-    if b:
-        return b
-    # Cycle fini -> le prochain bénéficiaire sera le 1er de l'ordre
-    return t["membres"][0] if t["membres"] else None
+    if not t["membres"]:
+        return "personne"
+    idx = (t.get("tour", 1) - 1) % len(t["membres"])
+    return t["membres"][idx]
 
 def tirage(t, mode_test=False):
-    normaliser(t)
     if not t["membres"]:
         return {"statut": "vide"}
-
-    # --- CORRECTION : si tout le monde a déjà reçu, on reset ET on continue le tirage ---
-    # Avant : on retournait "nouveau_cycle" et il fallait refaire /tirage une 2e fois
-    # Maintenant : on reset recus et on donne tout de suite au 1er membre
-    cycle_recommence = False
-    if beneficiaire(t) is None:
-        t["recus"] = []
-        cycle_recommence = True
-
-    manquants = impayes(t)
-    if manquants and not mode_test:
-        return {"statut": "impayes", "impayes": manquants}
-
-    benef = beneficiaire(t)
-    # Sécurité : si toujours pas de bénéficiaire (ne devrait pas arriver)
-    if not benef:
-        return {"statut": "vide"}
-
-    montant = cagnotte(t)
-    tour = t["tour"]
-    t["recus"].append(benef)
-    t["historique"].append({"tour": tour, "beneficiaire": benef, "montant": montant})
-    t["tour"] = tour + 1
+    # Si on a fini tous les tours, nouveau cycle
+    if t.get("tour", 1) > len(t["membres"]):
+        t["tour"] = 1
+        t["paiements_tour"] = {}
+        t["attente"] = {}
+        t["historique"] = []
+        return {"statut": "nouveau_cycle"}
+    # En mode réel, il faut que tout le monde ait payé
+    imp = [m for m in t["membres"] if m not in t["paiements_tour"]]
+    if imp and not mode_test:
+        return {"statut": "impayes", "impayes": imp}
+    beneficiaire = beneficiaire_du_tour(t)
+    montant = collecte(t) if collecte(t) else cagnotte(t)
+    tour_actuel = t.get("tour", 1)
+    t["historique"].append({"tour": tour_actuel, "beneficiaire": beneficiaire, "montant": montant, "impayes": imp})
+    t["tour"] = tour_actuel + 1
+    # On vide les paiements pour le tour suivant
     t["paiements_tour"] = {}
     t["attente"] = {}
-    return {
-        "statut": "ok",
-        "tour": tour,
-        "beneficiaire": benef,
-        "montant": montant,
-        "impayes": manquants,
-        "nouveau_cycle": cycle_recommence,
-    }
+    return {"statut": "ok", "tour": tour_actuel, "beneficiaire": beneficiaire, "montant": montant, "impayes": imp}
