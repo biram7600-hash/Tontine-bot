@@ -1,40 +1,28 @@
 import os
 import json
-import requests
+from upstash_redis import Redis
 
-BIN_ID = os.environ.get("JSONBIN_BIN_ID")
-API_KEY = os.environ.get("JSONBIN_API_KEY")
-URL = f"https://api.jsonbin.io/v3/b/{BIN_ID}" if BIN_ID else None
+redis = Redis(
+    url=os.environ.get("UPSTASH_REDIS_REST_URL"),
+    token=os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+)
 
 def load_data():
-    if not URL:
-        try:
-            with open("data.json", "r") as f:
-                return json.load(f)
-        except:
-            return {"cycles": {}}
     try:
-        headers = {"X-Master-Key": API_KEY}
-        r = requests.get(URL + "/latest", headers=headers, timeout=10)
-        if r.status_code == 200:
-            data = r.json().get("record", {})
-            if "cycles" not in data:
-                return {"cycles": {}}
-            return data
-        return {"cycles": {}}
+        data = redis.get("tontine_data")
+        if not data:
+            return {"cycles": {}}
+        if isinstance(data, str):
+            return json.loads(data)
+        return data
     except:
         return {"cycles": {}}
 
 def save_data(data):
-    if not URL:
-        with open("data.json", "w") as f:
-            json.dump(data, f)
-        return
-    headers = {"Content-Type": "application/json", "X-Master-Key": API_KEY}
     try:
-        requests.put(URL, json=data, headers=headers, timeout=10)
+        redis.set("tontine_data", json.dumps(data))
     except Exception as e:
-        print(f"Erreur save JSONBin: {e}")
+        print(f"Erreur save Upstash: {e}")
 
 def get_user(data, user_id):
     return data.get("users", {}).get(str(user_id))
