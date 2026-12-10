@@ -1,28 +1,24 @@
 import os
 import json
-from upstash_redis import Redis
 
-redis = Redis(
-    url=os.environ.get("UPSTASH_REDIS_REST_URL"),
-    token=os.environ.get("UPSTASH_REDIS_REST_TOKEN")
-)
+DATA_FILE = "/data/tontine.json" if os.path.exists("/data") else "tontine.json"
 
 def load_data():
     try:
-        data = redis.get("tontine_data")
-        if not data:
+        if not os.path.exists(DATA_FILE):
             return {"cycles": {}}
-        if isinstance(data, str):
-            return json.loads(data)
-        return data
+        with open(DATA_FILE, "r") as f:
+            return json.load(f)
     except:
         return {"cycles": {}}
 
 def save_data(data):
     try:
-        redis.set("tontine_data", json.dumps(data))
+        os.makedirs(os.path.dirname(DATA_FILE) or ".", exist_ok=True)
+        with open(DATA_FILE, "w") as f:
+            json.dump(data, f)
     except Exception as e:
-        print(f"Erreur save Upstash: {e}")
+        print(f"Erreur save fichier: {e}")
 
 def get_user(data, user_id):
     return data.get("users", {}).get(str(user_id))
