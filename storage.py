@@ -1,24 +1,40 @@
-import os, json
+import os
+import json
+import requests
 
-def chemin_fichier():
-    return os.path.join(os.path.dirname(__file__), "tontines.json")
+BIN_ID = os.environ.get("JSONBIN_BIN_ID")
+API_KEY = os.environ.get("JSONBIN_API_KEY")
+URL = f"https://api.jsonbin.io/v3/b/{BIN_ID}" if BIN_ID else None
 
-def charger(chemin):
+def load_data():
+    if not URL:
+        try:
+            with open("data.json", "r") as f:
+                return json.load(f)
+        except:
+            return {"cycles": {}}
     try:
-        with open(chemin, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if isinstance(data, dict):
-                data.setdefault("tontines", {})
-                data.setdefault("preuves", [])
-                data.setdefault("mode_test", False)
-                return data
-    except Exception:
-        pass
-    return {"tontines": {}, "preuves": [], "mode_test": False}
+        headers = {"X-Master-Key": API_KEY}
+        r = requests.get(URL + "/latest", headers=headers, timeout=10)
+        if r.status_code == 200:
+            data = r.json().get("record", {})
+            if "cycles" not in data:
+                return {"cycles": {}}
+            return data
+        return {"cycles": {}}
+    except:
+        return {"cycles": {}}
 
-def sauver(chemin, etat):
+def save_data(data):
+    if not URL:
+        with open("data.json", "w") as f:
+            json.dump(data, f)
+        return
+    headers = {"Content-Type": "application/json", "X-Master-Key": API_KEY}
     try:
-        with open(chemin, "w", encoding="utf-8") as f:
-            json.dump(etat, f, ensure_ascii=False, indent=2)
+        requests.put(URL, json=data, headers=headers, timeout=10)
     except Exception as e:
-        print("Erreur sauvegarde:", repr(e))
+        print(f"Erreur save JSONBin: {e}")
+
+def get_user(data, user_id):
+    return data.get("users", {}).get(str(user_id))
